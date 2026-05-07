@@ -1,0 +1,85 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  role      Role
+  skill     String?
+  availability String? // JSON string with time slots: {"mon":"09:00-17:00", "tue":"09:00-17:00"...}
+  successRate Float @default(0) // Percentage (0-100)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  complaintsCreated Complaint[] @relation("CreatedBy")
+  complaintsAssigned Complaint[] @relation("AssignedTo")
+}
+
+enum Role {
+  RESIDENT
+  TECHNICIAN
+  ADMIN
+}
+
+model Complaint {
+  id           String   @id @default(cuid())
+  title        String
+  description  String   @db.Text
+  category     Category
+  status       Status   @default(CREATED)
+  priority     Priority @default(MEDIUM)
+  assignedTo   String?
+  createdBy    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  resolvedAt   DateTime?
+  isDelayed    Boolean  @default(false)
+  imageUrl     String? // Path to uploaded image
+
+  // Relations
+  assignedTechnician User? @relation("AssignedTo", fields: [assignedTo], references: [id], onDelete: SetNull)
+  creator User @relation("CreatedBy", fields: [createdBy], references: [id], onDelete: Restrict)
+  
+  @@index([assignedTo])
+  @@index([createdBy])
+  @@index([status])
+  @@index([category])
+}
+
+enum Category {
+  electricity
+  water
+  internet
+}
+
+enum Status {
+  CREATED
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model SLAConfig {
+  id       String   @id @default(cuid())
+  category Category @unique
+  hours    Int      // e.g., 2, 3, 4
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
